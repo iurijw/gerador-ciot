@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import atualizador as atu
+from . import pastas
 from .antt import ClientePEF, ErroANTT, GeradorIdCIOT, agora_brasilia
 from .certificado import Certificado, ErroCertificado, carregar_pfx
 from .declaracao import ErroDados, doc, montar_declaracao, montar_encerramento, numero, verificar_declaracao
@@ -28,8 +29,13 @@ from .versao import VERSAO
 from .xml_frete import ErroXML, ler_xml
 
 BASE = Path(__file__).resolve().parent
-# No .exe, os dados ficam na pasta "dados" ao lado do GeradorCIOT.exe e sobrevivem às atualizações.
-DADOS = Path(os.environ.get("CIOT_DADOS") or ((atu.PASTA_EXE if atu.CONGELADO else BASE.parent) / "dados"))
+# Dados em %LOCALAPPDATA%\\GeradorCIOT (veja pastas.py). A pasta "dados" das versões anteriores é migrada.
+DADOS = pastas.pasta_dados()
+try:
+    MIGRADOS = pastas.migrar(pastas.pasta_antiga(atu.CONGELADO, atu.PASTA_EXE, BASE.parent), DADOS)
+except OSError as _e:
+    MIGRADOS = []
+    print(f"  Aviso: não foi possível mover os dados antigos para {DADOS}: {_e}")
 LOGS = DADOS / "logs"
 HISTORICO = DADOS / "historico.json"
 CONFIG = DADOS / "config.json"
@@ -179,7 +185,17 @@ async def _erro_dados(_, exc: ErroDados):
 def estado():
     _calculadora.aquecer()
     c = _estado["certificado"]
-    return {"certificado": c.resumo() if c else None, "config": _config(), "versao": VERSAO}
+    return {"certificado": c.resumo() if c else None, "config": _config(), "versao": VERSAO,
+            "pasta_dados": str(DADOS)}
+
+
+@app.post("/api/abrir-pasta-dados")
+def abrir_pasta_dados():
+    try:
+        pastas.abrir_no_explorador(DADOS)
+    except OSError as e:
+        raise HTTPException(500, f"Não foi possível abrir a pasta: {e}")
+    return {"ok": True}
 
 
 CAMPOS_PAG = ("pag_tipo", "pag_banco", "pag_agencia", "pag_conta", "pag_pix")
@@ -506,5 +522,7 @@ def run() -> None:
         _atualizador.em_segundo_plano(baixar=True)
     print(f"\n  Gerador de CIOT {VERSAO} rodando em {url}{' (com senha)' if SENHA_ACESSO else ''}")
     print(f"  Dados em {DADOS}")
+    if MIGRADOS:
+        print(f"  Dados da versão anterior movidos para essa pasta: {', '.join(MIGRADOS)}")
     print("  Feche esta janela para encerrar o programa.\n")
     uvicorn.run(app, host="127.0.0.1", port=porta, log_level="warning")

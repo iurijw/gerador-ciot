@@ -13,8 +13,9 @@ Não precisa instalar Python nem nada mais.
 ## Instalação
 
 1. Baixe o `GeradorCIOT.exe` da [última versão](../../releases/latest).
-2. Crie uma pasta para ele, por exemplo `C:\GeradorCIOT`, e coloque o arquivo lá.
-   Ao lado do .exe o programa cria a pasta `dados` com o histórico, os logs e as configurações.
+2. Coloque o arquivo onde preferir, por exemplo em `C:\GeradorCIOT` ou na Área de Trabalho.
+   O histórico, os logs e as configurações ficam em `%LOCALAPPDATA%\GeradorCIOT`, não ao lado do .exe
+   (veja [Onde ficam os dados](#onde-ficam-os-dados)).
 3. Dê dois cliques no `GeradorCIOT.exe`. Abre uma janela preta com o endereço e o navegador abre em
    http://127.0.0.1:8765. **Fechar a janela preta encerra o programa.**
 
@@ -76,7 +77,7 @@ Como funciona por dentro:
    Arquivo que não confere é apagado.
 3. Ao reiniciar, renomeia o .exe em uso para `GeradorCIOT.exe.antigo`, coloca o novo no lugar e abre.
    Se algo falhar, desfaz a troca e continua na versão atual. O `.antigo` é apagado na abertura seguinte.
-4. A pasta `dados` não é tocada: histórico, logs e configurações continuam.
+4. A pasta de dados não é tocada: histórico, logs e configurações continuam.
 
 Depois de atualizar, carregue o certificado de novo (ele nunca é gravado em disco).
 
@@ -99,11 +100,19 @@ Para exigir senha, defina a variável de ambiente `CIOT_SENHA` antes de abrir o 
 Por que não é um site (GitHub Pages): a ANTT exige TLS mútuo com o certificado A1, e o navegador não
 consegue usar um .pfx carregado por uma página para isso. Por isso o programa roda no computador.
 
-## Arquivos (pasta `dados`, ao lado do .exe)
+## Onde ficam os dados
+
+Em `%LOCALAPPDATA%\GeradorCIOT`, ou seja, `C:\Users\<seu usuário>\AppData\Local\GeradorCIOT`.
+O caminho aparece na tela **Versão e atualizações** (clique no número da versão), com o botão **Abrir pasta**.
+Cada usuário do Windows tem o seu histórico. Para fazer backup, copie essa pasta.
 
 - `historico.json`: CIOTs emitidos
 - `logs/`: JSON enviado e resposta da ANTT de cada chamada (útil para suporte)
 - `config.json`: ambiente, conta de recebimento padrão e atualização automática
+
+Até a versão 1.0.0 os dados ficavam numa pasta `dados` ao lado do .exe (ou do código-fonte). Na primeira
+abertura da versão 1.1.0 eles são movidos sozinhos para a pasta nova, e a pasta antiga fica só com um
+`LEIA-ME.txt` dizendo para onde foram.
 
 O certificado fica só na memória. Ele não é gravado em disco, então é preciso carregá-lo de novo
 sempre que o programa for reiniciado. O servidor só aceita conexões do próprio computador.
@@ -162,6 +171,6 @@ Escreva o que mudou na descrição da Release: ela aparece na tela de atualizaç
 | `CIOT_PORTA` | Porta local (padrão 8765) |
 | `CIOT_SENHA` | Exige senha (HTTP Basic) em todas as páginas |
 | `CIOT_SEM_NAVEGADOR=1` | Não abre o navegador ao iniciar |
-| `CIOT_DADOS` | Outra pasta para os dados |
+| `CIOT_DADOS` | Outra pasta para os dados (em vez de `%LOCALAPPDATA%\GeradorCIOT`) |
 | `CIOT_GERADOR_CHAVE` | Chave do gerador oficial do código CIOT |
 | `CIOT_ATU_URL` | Endereço alternativo da consulta de versão (para testar o atualizador) |

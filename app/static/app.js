@@ -663,6 +663,9 @@ $("#atuProcurar").onclick = async (ev) => {
   try { mostrarAtualizacao(await p); } catch (e) { toast(e.message, true); }
 };
 $("#atuInstalar").onclick = (ev) => instalarAtualizacao(ev.target);
+$("#btnAbrirPasta").onclick = async () => {
+  try { await api("POST", "/api/abrir-pasta-dados"); } catch (e) { toast(e.message, true); }
+};
 $("#faixaAtuBtn").onclick = (ev) => instalarAtualizacao(ev.target);
 
 // ------------------------------------------------------------------ início
@@ -677,6 +680,7 @@ $("#faixaAtuBtn").onclick = (ev) => instalarAtualizacao(ev.target);
     aplicarPagamentoPadrao(e.config.pagamento_padrao);
     mostrarCert(e.certificado);
     $("#btnVersao").textContent = "v" + e.versao;
+    $("#pastaDados").textContent = e.pasta_dados || "";
     mostrarAtualizacao(await api("GET", "/api/atualizacao"), e.config.atualizacao_automatica);
     // Com atualização automática, confere de novo depois que o download em segundo plano termina.
     if (e.config.atualizacao_automatica) setTimeout(atualizarStatusAtu, 8000);
