@@ -143,17 +143,17 @@ O arquivo sai em `dist\GeradorCIOT.exe`.
 
 ### Publicar uma versão nova
 
-O GitHub Actions ([.github/workflows/build.yml](.github/workflows/build.yml)) compila o .exe no Windows a cada
-push e, quando recebe uma tag `vX.Y.Z`, publica uma Release com o `GeradorCIOT.exe` e o `SHA256SUMS.txt`.
-Os programas instalados com a atualização automática ligada pegam essa versão sozinhos.
+O GitHub Actions ([.github/workflows/build.yml](.github/workflows/build.yml)) compila e testa o .exe no
+Windows a cada push. Para lançar uma versão:
 
-```
-git tag v1.0.1
-git push origin v1.0.1
-```
+1. Mude a versão em [app/versao.py](app/versao.py), por exemplo `VERSAO = "1.0.1"`.
+2. Faça o commit e o push na `main`.
 
-A versão vem da tag (o build grava em `app/versao.py`). Escreva o que mudou na descrição da Release:
-ela aparece na tela de atualizações.
+O build vê que ainda não existe a tag `v1.0.1`, cria a tag e publica a Release com o `GeradorCIOT.exe` e o
+`SHA256SUMS.txt`. Os programas instalados com a atualização automática ligada pegam essa versão sozinhos.
+Enviar uma tag `vX.Y.Z` também publica (a versão vem da tag).
+
+Escreva o que mudou na descrição da Release: ela aparece na tela de atualizações.
 
 ### Variáveis de ambiente
 
