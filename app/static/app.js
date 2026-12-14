@@ -668,6 +668,16 @@ $("#btnAbrirPasta").onclick = async () => {
 };
 $("#faixaAtuBtn").onclick = (ev) => instalarAtualizacao(ev.target);
 
+// ------------------------------------------------------------------ app (PWA) e sinal de vida
+// O GeradorCIOT.exe encerra sozinho alguns segundos depois que a última janela da tela fecha.
+// Para isso a tela avisa que está aberta a cada 15 s, e avisa quando fecha.
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+const ping = () => fetch("/api/ping", { method: "POST", cache: "no-store" }).catch(() => {});
+ping();
+setInterval(ping, 15000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) ping(); });
+addEventListener("pagehide", () => navigator.sendBeacon("/api/fechou"));
+
 // ------------------------------------------------------------------ início
 (async function iniciar() {
   $("#data_inicio").value = hoje();

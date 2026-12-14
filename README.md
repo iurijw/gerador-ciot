@@ -3,8 +3,8 @@
 Emite o CIOT direto no WebService PEF da ANTT (Documento de Contrato de Serviço v1.2),
 usando o certificado A1 da empresa e o XML do frete (CT-e, MDF-e ou NF-e).
 
-Roda no seu computador como um programa do Windows (`GeradorCIOT.exe`) e abre a tela no navegador.
-Não precisa instalar Python nem nada mais.
+Roda no seu computador como um programa do Windows (`GeradorCIOT.exe`). A tela abre como um aplicativo,
+em janela própria (PWA), sem abas nem barra de endereço. Não precisa instalar Python nem nada mais.
 
 ![Tela principal](docs/prints/1-tela-principal.png)
 
@@ -16,15 +16,29 @@ Não precisa instalar Python nem nada mais.
 2. Coloque o arquivo onde preferir, por exemplo em `C:\GeradorCIOT` ou na Área de Trabalho.
    O histórico, os logs e as configurações ficam em `%LOCALAPPDATA%\GeradorCIOT`, não ao lado do .exe
    (veja [Onde ficam os dados](#onde-ficam-os-dados)).
-3. Dê dois cliques no `GeradorCIOT.exe`. Abre uma janela preta com o endereço e o navegador abre em
-   http://127.0.0.1:8765. **Fechar a janela preta encerra o programa.**
+3. Dê dois cliques no `GeradorCIOT.exe`. A tela abre numa janela de aplicativo, com o ícone do CIOT.
+   **Fechar essa janela encerra o programa** (alguns segundos depois).
+4. Para abrir mais rápido, clique com o botão direito no `GeradorCIOT.exe` e escolha
+   **Fixar na barra de tarefas** ou **Fixar em Iniciar**.
 
 Na primeira vez, o Windows pode mostrar **"O Windows protegeu o computador"** (SmartScreen). Isso acontece
 com qualquer programa sem assinatura digital paga. Clique em **Mais informações → Executar assim mesmo**.
 Se o antivírus reclamar, confira o SHA-256 do arquivo com o publicado na página da versão
 (`SHA256SUMS.txt`) e adicione a pasta às exceções.
 
-Abrir o .exe de novo com o programa já aberto só traz a tela de volta: não abre um segundo programa.
+Abrir o .exe de novo com o programa já aberto só abre outra janela da tela: não abre um segundo programa.
+
+### Como funciona a janela (PWA)
+
+O .exe é o "motor": ele guarda o certificado na memória e conversa com a ANTT. A tela é um PWA servido por
+ele em `http://127.0.0.1:8765` e aberta no modo aplicativo do Chrome ou do Edge (o Edge já vem no
+Windows). A tela avisa o .exe que continua aberta; quando a última janela fecha, o .exe encerra sozinho.
+
+Dá para instalar a tela pelo menu do Chrome/Edge (**Instalar Gerador de CIOT**), mas esse atalho só funciona
+com o .exe aberto. Se o .exe estiver fechado, a tela mostra o aviso para abri-lo e volta sozinha quando ele
+abrir. Por isso o atalho recomendado é o do próprio `GeradorCIOT.exe`.
+
+Se preferir abrir numa aba comum do navegador, defina a variável de ambiente `CIOT_JANELA=navegador`.
 
 ## Como usar
 
@@ -81,16 +95,6 @@ Como funciona por dentro:
 
 Depois de atualizar, carregue o certificado de novo (ele nunca é gravado em disco).
 
-## Acesso pela internet (Cloudflare Tunnel)
-
-Dê dois cliques em `tunel.bat` (deixe-o na mesma pasta do `GeradorCIOT.exe`). Ele abre o programa e cria
-um túnel do Cloudflare. O endereço `https://....trycloudflare.com` aparece na janela do cloudflared e muda a
-cada vez que o túnel é aberto. Fechar a janela derruba o túnel. Precisa do
-[cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) instalado.
-
-Não há senha: quem tiver o link pode usar o programa, inclusive o certificado que estiver carregado.
-Para exigir senha, defina a variável de ambiente `CIOT_SENHA` antes de abrir o programa.
-
 ## Como funciona
 
 - **Código da operação (12 posições):** vem do mesmo gerador oficial que a `GeradorCIOTShared.dll` da ANTT usa.
@@ -108,6 +112,7 @@ Cada usuário do Windows tem o seu histórico. Para fazer backup, copie essa pas
 
 - `historico.json`: CIOTs emitidos
 - `logs/`: JSON enviado e resposta da ANTT de cada chamada (útil para suporte)
+- `programa.log`: mensagens do programa (abertura, atualizações, erros)
 - `config.json`: ambiente, conta de recebimento padrão e atualização automática
 
 Até a versão 1.0.0 os dados ficavam numa pasta `dados` ao lado do .exe (ou do código-fonte). Na primeira
@@ -135,7 +140,7 @@ A especificação da ANTT está em [docs/dcs_pef_v1-2.pdf](docs/dcs_pef_v1-2.pdf
 
 ### Rodar pelo código-fonte
 
-Precisa do [uv](https://docs.astral.sh/uv/). Dê dois cliques em `iniciar.bat` ou rode:
+Precisa do [uv](https://docs.astral.sh/uv/). Rode:
 
 ```
 uv run python -m app
@@ -169,8 +174,9 @@ Escreva o que mudou na descrição da Release: ela aparece na tela de atualizaç
 | Variável | Para quê |
 | --- | --- |
 | `CIOT_PORTA` | Porta local (padrão 8765) |
-| `CIOT_SENHA` | Exige senha (HTTP Basic) em todas as páginas |
-| `CIOT_SEM_NAVEGADOR=1` | Não abre o navegador ao iniciar |
+| `CIOT_SEM_NAVEGADOR=1` | Não abre a tela ao iniciar |
+| `CIOT_JANELA=navegador` | Abre a tela numa aba comum em vez da janela de aplicativo |
+| `CIOT_ENCERRAR_SOZINHO=1` | Pelo código-fonte, encerra quando a tela fecha (o .exe sempre faz isso) |
 | `CIOT_DADOS` | Outra pasta para os dados (em vez de `%LOCALAPPDATA%\GeradorCIOT`) |
 | `CIOT_GERADOR_CHAVE` | Chave do gerador oficial do código CIOT |
 | `CIOT_ATU_URL` | Endereço alternativo da consulta de versão (para testar o atualizador) |

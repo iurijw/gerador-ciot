@@ -239,8 +239,8 @@ def abrir(exe: Path, esperar_porta: bool, abrir_navegador: bool) -> None:
         env["CIOT_ESPERAR_PORTA"] = "1"
     if not abrir_navegador:
         env["CIOT_SEM_NAVEGADOR"] = "1"
-    flags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
-    subprocess.Popen([str(exe)], env=env, cwd=str(exe.parent), creationflags=flags, close_fds=True)
+    subprocess.Popen([str(exe)], env=env, cwd=str(exe.parent), close_fds=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def limpar_versao_antiga() -> None:

@@ -2,24 +2,22 @@
 
 from __future__ import annotations
 
-import base64
 import html
 import json
 import os
-import secrets
 import socket
 import sys
 import threading
 import time
 import uuid
-import webbrowser
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import atualizador as atu
+from . import janela
 from . import pastas
 from .antt import ClientePEF, ErroANTT, GeradorIdCIOT, agora_brasilia
 from .certificado import Certificado, ErroCertificado, carregar_pfx
@@ -44,26 +42,6 @@ LOGS.mkdir(exist_ok=True)
 
 app = FastAPI(title="Gerador de CIOT", version=VERSAO, telemetry={"tracing": False, "metrics": False, "logs": False})
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
-
-# Senha de acesso (modo túnel): quando definida, toda requisição exige HTTP Basic com essa senha
-SENHA_ACESSO = os.environ.get("CIOT_SENHA", "")
-
-
-@app.middleware("http")
-async def _exigir_senha(request: Request, call_next):
-    if SENHA_ACESSO:
-        ok = False
-        cabecalho = request.headers.get("authorization", "")
-        if cabecalho.lower().startswith("basic "):
-            try:
-                _, _, senha = base64.b64decode(cabecalho[6:]).decode("utf-8").partition(":")
-                ok = secrets.compare_digest(senha.encode(), SENHA_ACESSO.encode())
-            except (ValueError, UnicodeDecodeError):
-                ok = False
-        if not ok:
-            return Response("Acesso restrito. Informe a senha do Gerador de CIOT.", status_code=401,
-                            headers={"WWW-Authenticate": 'Basic realm="Gerador de CIOT", charset="UTF-8"'})
-    return await call_next(request)
 
 _estado: dict = {"certificado": None}
 _gerador = GeradorIdCIOT()
@@ -173,6 +151,55 @@ def _atualizar_historico(ciot: str, **campos) -> None:
 @app.get("/")
 def index():
     return FileResponse(BASE / "static" / "index.html")
+
+
+@app.get("/manifest.webmanifest")
+def manifest():
+    return FileResponse(BASE / "static" / "manifest.webmanifest", media_type="application/manifest+json")
+
+
+@app.get("/sw.js")
+def service_worker():
+    # Servido na raiz para controlar a tela toda; sem cache, para o navegador pegar a versão nova logo.
+    return FileResponse(BASE / "static" / "sw.js", media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache"})
+
+
+# ---------------------------------------------------------------- sinal de vida da tela
+# No .exe não há janela de console: o programa encerra sozinho quando a última tela fecha.
+_vida = {"ultimo_ping": 0.0, "fechou_em": 0.0, "inicio": time.monotonic()}
+FOLGA_FECHOU = 20      # segundos após fechar a tela (recarregar a página manda um ping logo em seguida)
+SEM_SINAL = 180        # segundos sem nenhum ping (o navegador reduz os timers de abas em segundo plano)
+SEM_TELA_INICIAL = 300  # segundos para a primeira tela aparecer
+
+
+@app.api_route("/api/ping", methods=["GET", "POST"])
+def ping():
+    _vida["ultimo_ping"] = time.monotonic()
+    _vida["fechou_em"] = 0.0
+    return {"ok": True, "versao": VERSAO}
+
+
+@app.post("/api/fechou")
+def fechou():
+    _vida["fechou_em"] = time.monotonic()
+    return {"ok": True}
+
+
+def _vigiar_telas() -> None:
+    while True:
+        time.sleep(5)
+        agora = time.monotonic()
+        if _vida["fechou_em"] and agora - _vida["fechou_em"] > FOLGA_FECHOU:
+            motivo = "a tela foi fechada"
+        elif _vida["ultimo_ping"] and agora - _vida["ultimo_ping"] > SEM_SINAL:
+            motivo = "nenhuma tela aberta"
+        elif not _vida["ultimo_ping"] and agora - _vida["inicio"] > SEM_TELA_INICIAL:
+            motivo = "a tela não foi aberta"
+        else:
+            continue
+        print(f"  Encerrando: {motivo}.")
+        os._exit(0)
 
 
 @app.exception_handler(ErroDados)
@@ -483,24 +510,39 @@ def _porta_livre(porta: int) -> bool:
             return False
 
 
+def _registrar_em_arquivo() -> None:
+    """No .exe sem console, a saída vai para programa.log na pasta de dados (útil para suporte)."""
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    log = DADOS / "programa.log"
+    try:
+        if log.exists() and log.stat().st_size > 1_000_000:
+            log.replace(log.with_suffix(".log.1"))
+        f = open(log, "a", encoding="utf-8", buffering=1)  # noqa: SIM115
+    except OSError:
+        f = open(os.devnull, "w")  # noqa: SIM115
+    sys.stdout = sys.stdout or f
+    sys.stderr = sys.stderr or f
+
+
 def run() -> None:
     import uvicorn
 
-    if sys.platform == "win32":
-        os.system(f"title Gerador de CIOT {VERSAO}")
+    _registrar_em_arquivo()
     porta = int(os.environ.get("CIOT_PORTA", "8765"))
     url = f"http://127.0.0.1:{porta}"
+    print(f"\n[{time.strftime('%d/%m/%Y %H:%M:%S')}] Gerador de CIOT {VERSAO}")
 
     if atu.CONGELADO:
         atu.limpar_versao_antiga()
         # Atualização baixada na sessão anterior: instala antes de abrir.
         if _atualizador.estado["status"] == "pronta":
-            print(f"\n  Instalando a versão {_atualizador.estado['ultima_versao']}...\n")
+            print(f"  Instalando a versão {_atualizador.estado['ultima_versao']}...")
             try:
                 _atualizador.reiniciar_com_nova_versao(abrir_navegador=True)
                 return
             except (atu.ErroAtualizacao, OSError) as e:
-                print(f"  Não foi possível instalar a atualização ({e}). Abrindo a versão atual.\n")
+                print(f"  Não foi possível instalar a atualização ({e}). Abrindo a versão atual.")
 
     if not _porta_livre(porta):
         if os.environ.get("CIOT_ESPERAR_PORTA") == "1":
@@ -511,18 +553,20 @@ def run() -> None:
                     break
         else:
             # Já existe um Gerador de CIOT aberto: só mostra a tela dele.
-            print(f"\n  O Gerador de CIOT já está aberto em {url}\n")
-            webbrowser.open(url)
-            time.sleep(2)
+            print(f"  Já está aberto em {url}: abrindo a tela.")
+            janela.abrir(url)
             return
 
     if os.environ.get("CIOT_SEM_NAVEGADOR") != "1":
-        threading.Timer(1.5, lambda: webbrowser.open(url)).start()
+        threading.Timer(1.0, lambda: janela.abrir(url)).start()
+    if atu.CONGELADO or os.environ.get("CIOT_ENCERRAR_SOZINHO") == "1":
+        threading.Thread(target=_vigiar_telas, daemon=True).start()
     if atu.CONGELADO and _config().get("atualizacao_automatica"):
         _atualizador.em_segundo_plano(baixar=True)
-    print(f"\n  Gerador de CIOT {VERSAO} rodando em {url}{' (com senha)' if SENHA_ACESSO else ''}")
+    print(f"  Rodando em {url}")
     print(f"  Dados em {DADOS}")
     if MIGRADOS:
         print(f"  Dados da versão anterior movidos para essa pasta: {', '.join(MIGRADOS)}")
-    print("  Feche esta janela para encerrar o programa.\n")
+    if not atu.CONGELADO:
+        print("  Ctrl+C para encerrar.")
     uvicorn.run(app, host="127.0.0.1", port=porta, log_level="warning")
