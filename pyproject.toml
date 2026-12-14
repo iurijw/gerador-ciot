@@ -1,0 +1,18 @@
+[project]
+name = "gerador-ciot"
+version = "1.0.0"  # a versão do programa fica em app/versao.py
+description = "Emissão de CIOT (ANTT PEF) com certificado A1 e XML do frete"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "python-multipart>=0.0.9",
+    "httpx>=0.27",
+    "cryptography>=43",
+]
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+build = ["pyinstaller>=6.11"]

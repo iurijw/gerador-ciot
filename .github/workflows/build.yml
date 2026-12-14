@@ -1,0 +1,98 @@
+# Gera o GeradorCIOT.exe no Windows.
+# - Em todo push e pull request: compila e guarda o .exe como artefato da execução (para testar).
+# - Ao enviar uma tag vX.Y.Z: compila com essa versão e publica uma Release com o .exe.
+#   O programa instalado encontra essa Release e se atualiza (se a opção estiver ligada).
+name: Build do .exe
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+          enable-cache: true
+
+      - name: Gravar a versão da tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $versao = "${{ github.ref_name }}".TrimStart("v")
+          (Get-Content app/versao.py -Raw) -replace 'VERSAO = "[^"]+"', "VERSAO = `"$versao`"" |
+            Set-Content app/versao.py -NoNewline -Encoding utf8
+          Get-Content app/versao.py
+
+      - name: Gravar o repositório de atualização
+        shell: pwsh
+        run: |
+          (Get-Content app/versao.py -Raw) -replace 'REPOSITORIO = "[^"]+"', "REPOSITORIO = `"${{ github.repository }}`"" |
+            Set-Content app/versao.py -NoNewline -Encoding utf8
+
+      - name: Instalar dependências
+        run: uv sync --locked --group build
+
+      - name: Conferir o código
+        run: uv run python -c "import app.main, app.atualizador; print('ok', app.main.VERSAO)"
+
+      - name: Gerar o .exe
+        run: uv run pyinstaller GeradorCIOT.spec --noconfirm
+
+      - name: Testar o .exe
+        shell: pwsh
+        run: |
+          $env:CIOT_SEM_NAVEGADOR = "1"
+          $env:CIOT_PORTA = "8799"
+          $p = Start-Process dist/GeradorCIOT.exe -PassThru
+          $ok = $false
+          foreach ($i in 1..30) {
+            Start-Sleep 1
+            try { $r = Invoke-RestMethod http://127.0.0.1:8799/api/estado; $ok = $true; break } catch {}
+          }
+          Get-Process GeradorCIOT -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $ok) { throw "O .exe não respondeu" }
+          "Versão em execução: $($r.versao)"
+
+      - name: SHA-256
+        shell: pwsh
+        run: |
+          $h = (Get-FileHash dist/GeradorCIOT.exe -Algorithm SHA256).Hash.ToLower()
+          "$h  GeradorCIOT.exe" | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+          Get-Content dist/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GeradorCIOT-${{ github.sha }}
+          path: |
+            dist/GeradorCIOT.exe
+            dist/SHA256SUMS.txt
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: GeradorCIOT-${{ github.sha }}
+          path: dist
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/GeradorCIOT.exe
+            dist/SHA256SUMS.txt
+          generate_release_notes: true

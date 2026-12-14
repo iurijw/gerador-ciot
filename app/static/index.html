@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerador de CIOT</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="topo">
+  <div class="marca"><h1>CIOT</h1><span>Emissão direta na ANTT · PEF</span></div>
+  <span class="selo-cert" id="seloCert">Sem certificado</span>
+  <div class="ambiente" role="group" aria-label="Ambiente da ANTT">
+    <button type="button" data-amb="homologacao" aria-pressed="true">Homologação</button>
+    <button type="button" data-amb="producao" aria-pressed="false">Produção</button>
+  </div>
+  <button type="button" class="versao" id="btnVersao" title="Versão e atualizações">v—</button>
+</header>
+
+<div class="faixa-atu" id="faixaAtu" hidden>
+  <span id="faixaAtuTexto"></span>
+  <button type="button" class="btn" id="faixaAtuBtn">Instalar e reiniciar</button>
+</div>
+
+<main class="grade">
+  <div>
+    <!-- 1. Certificado -->
+    <section class="bloco" id="blocoCert">
+      <header><span class="passo" id="passo1">1</span><h2>Certificado digital da empresa</h2><span class="dica">A1 · .pfx ou .p12</span></header>
+      <div class="corpo">
+        <form id="formCert" class="linha-acao">
+          <div class="campo" style="flex:2;min-width:220px">
+            <label for="certArquivo">Arquivo do certificado</label>
+            <input id="certArquivo" name="arquivo" type="file" accept=".pfx,.p12" required>
+          </div>
+          <div class="campo" style="flex:1;min-width:160px">
+            <label for="certSenha">Senha</label>
+            <input id="certSenha" name="senha" type="password" autocomplete="off">
+          </div>
+          <button class="btn primario" type="submit">Carregar certificado</button>
+        </form>
+        <dl class="resumo-doc" id="certResumo" hidden></dl>
+      </div>
+    </section>
+
+    <!-- 2. XML -->
+    <section class="bloco">
+      <header><span class="passo" id="passo2">2</span><h2>XML do frete</h2><span class="dica">CT-e, MDF-e ou NF-e</span></header>
+      <div class="corpo">
+        <label class="soltar" id="soltarXml">
+          <input type="file" id="xmlArquivo" accept=".xml">
+          Arraste o XML aqui ou <b>escolha o arquivo</b>
+        </label>
+        <dl class="resumo-doc" id="xmlResumo" hidden></dl>
+        <div id="xmlObs"></div>
+      </div>
+    </section>
+
+    <!-- 3. Operação -->
+    <form id="op" class="bloco" autocomplete="off">
+      <header><span class="passo" id="passo3">3</span><h2>Operação de transporte</h2><span class="dica">Confira e complete</span></header>
+      <div class="corpo">
+
+        <h3 class="sub">Tipo</h3>
+        <div class="segmentado" role="radiogroup" aria-label="Tipo de operação">
+          <label><input type="radio" name="tipo_operacao" value="1" checked>Carga lotação</label>
+          <label><input type="radio" name="tipo_operacao" value="2">Carga fracionada</label>
+          <label><input type="radio" name="tipo_operacao" value="3">TAC-Agregado</label>
+        </div>
+
+        <h3 class="sub">Partes</h3>
+        <div class="campos">
+          <div class="campo"><label for="contratado_doc">Contratado · transportadora que emitiu o frete</label><input class="mono" id="contratado_doc" name="contratado_doc"><small id="contratadoNome"></small></div>
+          <div class="campo"><label for="contratado_rntrc">RNTRC da transportadora</label>
+            <div class="com-botao"><input class="mono" id="contratado_rntrc" name="contratado_rntrc" maxlength="9"><button type="button" class="btn" id="verificarRntrc">Verificar na ANTT</button></div>
+            <small id="rntrcSituacao" aria-live="polite"></small></div>
+          <div class="campo"><label for="contratante_doc">Contratante · tomador do frete</label><input class="mono" id="contratante_doc" name="contratante_doc"><small id="contratanteNome"></small></div>
+          <div class="campo" data-tipos="1 2"><label for="destinatario_doc">Destinatário da carga · CPF/CNPJ</label><input class="mono" id="destinatario_doc" name="destinatario_doc"></div>
+          <div class="campo" data-tipos="2"><label for="contratantes_frac">Contratantes da carga fracionada</label><input class="mono" id="contratantes_frac" name="contratantes_frac" placeholder="CNPJs separados por vírgula"></div>
+        </div>
+
+        <h3 class="sub">Frete e datas</h3>
+        <div class="campos">
+          <div class="campo"><label for="valor_frete">Valor do frete (R$)</label><input class="mono" id="valor_frete" name="valor_frete" inputmode="decimal"><small id="pisoDica"></small></div>
+          <div class="campo" data-tipos="1 2"><label for="data_inicio">Início da viagem</label><input type="date" id="data_inicio" name="data_inicio"></div>
+          <div class="campo"><label for="data_fim">Fim previsto da viagem</label><input type="date" id="data_fim" name="data_fim"></div>
+        </div>
+
+        <h3 class="sub">Veículos <small style="text-transform:none;letter-spacing:0">— até 5; um automotor + implementos</small></h3>
+        <div class="veiculos" id="veiculos"></div>
+        <p><button type="button" class="btn sutil" id="addVeiculo">+ Adicionar veículo</button></p>
+
+        <div data-tipos="1 2">
+          <h3 class="sub">Origem e destino</h3>
+          <div class="campos">
+            <div class="campo"><label for="origem_mun">Município de origem (IBGE)</label><input class="mono" id="origem_mun" name="origem_mun" maxlength="7"><small id="origemNome"></small></div>
+            <div class="campo"><label for="destino_mun">Município de destino (IBGE)</label><input class="mono" id="destino_mun" name="destino_mun" maxlength="7"><small id="destinoNome"></small></div>
+            <div class="campo"><label for="distancia">Distância percorrida (km)</label><input class="mono" id="distancia" name="distancia" inputmode="numeric"></div>
+          </div>
+          <p class="nota" id="locNota" hidden></p>
+
+          <h3 class="sub">Carga</h3>
+          <div class="campos">
+            <div class="campo"><label for="natureza">Natureza da carga (NCM, 4 dígitos)</label><input class="mono" id="natureza" name="natureza" maxlength="4"><small id="produtoNome"></small></div>
+            <div class="campo"><label for="peso">Peso da carga (kg)</label><input class="mono" id="peso" name="peso" inputmode="decimal"></div>
+            <div class="campo"><label for="tipo_carga">Tipo de carga</label>
+              <select id="tipo_carga" name="tipo_carga">
+                <option value="1">1 · Granel sólido</option><option value="2">2 · Granel líquido</option>
+                <option value="3">3 · Frigorificada ou aquecida</option><option value="4">4 · Conteinerizada</option>
+                <option value="5" selected>5 · Carga geral</option><option value="6">6 · Neogranel</option>
+                <option value="7">7 · Perigosa (granel sólido)</option><option value="8">8 · Perigosa (granel líquido)</option>
+                <option value="9">9 · Perigosa (frigorificada ou aquecida)</option><option value="10">10 · Perigosa (conteinerizada)</option>
+                <option value="11">11 · Perigosa (carga geral)</option><option value="12">12 · Granel pressurizada</option>
+              </select></div>
+          </div>
+        </div>
+
+        <div data-tipos="1">
+          <h3 class="sub">Piso mínimo de frete</h3>
+          <div class="checks">
+            <label><input type="checkbox" name="composicao_veicular" checked>Composição veicular <small>(automotor + implemento, ou caminhão simples)</small></label>
+            <label><input type="checkbox" name="alto_desempenho">Alto desempenho</label>
+            <label><input type="checkbox" name="retorno_vazio">Retorno vazio</label>
+          </div>
+          <div class="piso" id="piso" aria-live="polite"></div>
+        </div>
+
+        <h3 class="sub">Pagamento do frete à transportadora</h3>
+        <div class="campos">
+          <div class="campo"><label for="pag_tipo">Forma de pagamento</label>
+            <select id="pag_tipo" name="pag_tipo">
+              <option value="6">Pix</option><option value="2">Conta corrente</option><option value="3">Conta poupança</option>
+              <option value="4">Conta pagamento</option><option value="5">Outros (não permitido para TAC)</option>
+              <option value="1">Cartão pré-pago de IP (só para IPs)</option>
+            </select></div>
+          <div class="campo"><label for="pag_creditado">CPF/CNPJ de quem recebe</label><input class="mono" id="pag_creditado" name="pag_creditado"></div>
+          <div class="campo" data-pag="6"><label for="pag_pix">Chave Pix</label><input class="mono" id="pag_pix" name="pag_pix"></div>
+          <div class="campo" data-pag="1 2 3 4"><label for="pag_banco">Código do banco</label><input class="mono" id="pag_banco" name="pag_banco" maxlength="3"></div>
+          <div class="campo" data-pag="2 3 4"><label for="pag_agencia">Agência</label><input class="mono" id="pag_agencia" name="pag_agencia"></div>
+          <div class="campo" data-pag="1 2 3 4"><label for="pag_conta">Conta / nº do cartão</label><input class="mono" id="pag_conta" name="pag_conta"></div>
+          <div class="campo"><span class="rotulo">Condição</span>
+            <div class="segmentado" role="radiogroup" aria-label="Condição de pagamento">
+              <label><input type="radio" name="pag_ind" value="0" checked>À vista</label>
+              <label><input type="radio" name="pag_ind" value="1">A prazo</label>
+            </div></div>
+        </div>
+        <div id="parcelasBox" hidden>
+          <div class="veiculos" id="parcelas" style="margin-top:12px"></div>
+          <p><button type="button" class="btn sutil" id="addParcela">+ Adicionar parcela</button></p>
+        </div>
+        <p><button type="button" class="btn sutil" id="salvarPagPadrao">Salvar forma e conta de recebimento como padrão</button></p>
+
+        <details class="gaveta" id="gaveta">
+          <summary>
+            <span class="gaveta-titulo">Campos opcionais</span>
+            <span class="gaveta-desc">RNTRC do tomador e dos veículos, CEP ou coordenadas, código do pagamento, contingência</span>
+            <span class="gaveta-conta" id="gavetaConta" hidden></span>
+          </summary>
+          <div class="gaveta-corpo">
+            <h3 class="sub">RNTRC</h3>
+            <div class="campos">
+              <div class="campo"><label for="contratante_rntrc">RNTRC do tomador</label><input class="mono" id="contratante_rntrc" name="contratante_rntrc" maxlength="9"></div>
+            </div>
+            <div class="campos" id="rntrcVeiculos" style="margin-top:12px"></div>
+            <p class="nota">Informe o RNTRC do veículo só se ele for de terceiro. A ANTT confere se a placa pertence a esse RNTRC.</p>
+
+            <div data-tipos="1 2">
+              <h3 class="sub">Localização por CEP ou coordenadas</h3>
+              <p class="nota" style="margin-top:0">Use quando origem e destino ficam no mesmo município (a ANTT recusa o mesmo código IBGE) ou para dar mais precisão.</p>
+              <div class="segmentado" role="radiogroup" aria-label="Forma de localização" style="margin-bottom:12px">
+                <label><input type="radio" name="loc_tipo" value="municipio" checked>Município (IBGE)</label>
+                <label><input type="radio" name="loc_tipo" value="cep">CEP</label>
+                <label><input type="radio" name="loc_tipo" value="coord">Coordenadas</label>
+              </div>
+              <div class="campos">
+                <div class="campo" data-loc="cep"><label for="origem_cep">CEP de origem</label><input class="mono" id="origem_cep" name="origem_cep"></div>
+                <div class="campo" data-loc="cep"><label for="destino_cep">CEP de destino</label><input class="mono" id="destino_cep" name="destino_cep"></div>
+                <div class="campo" data-loc="coord"><label for="origem_lat">Latitude origem</label><input class="mono" id="origem_lat" name="origem_lat"></div>
+                <div class="campo" data-loc="coord"><label for="origem_lon">Longitude origem</label><input class="mono" id="origem_lon" name="origem_lon"></div>
+                <div class="campo" data-loc="coord"><label for="destino_lat">Latitude destino</label><input class="mono" id="destino_lat" name="destino_lat"></div>
+                <div class="campo" data-loc="coord"><label for="destino_lon">Longitude destino</label><input class="mono" id="destino_lon" name="destino_lon"></div>
+              </div>
+            </div>
+
+            <h3 class="sub">Pagamento</h3>
+            <div class="campos">
+              <div class="campo"><label for="pag_codigo">Código do pagamento</label><input class="mono" id="pag_codigo" name="pag_codigo" placeholder="Ex.: linha digitável do boleto"></div>
+            </div>
+
+            <h3 class="sub">Contingência</h3>
+            <div class="checks"><label><input type="checkbox" name="contingencia" id="contingencia">Declarar em contingência</label></div>
+            <div class="campos" id="contBox" hidden style="margin-top:10px">
+              <div class="campo"><label for="data_declaracao">Data/hora da declaração</label><input type="datetime-local" step="1" id="data_declaracao" name="data_declaracao"></div>
+              <div class="campo largo"><label for="justificativa">Justificativa</label><input id="justificativa" name="justificativa" maxlength="255"></div>
+            </div>
+          </div>
+        </details>
+
+        <input type="hidden" name="id_operacao" id="id_operacao">
+      </div>
+    </form>
+
+    <!-- Histórico -->
+    <section class="bloco">
+      <header><h2>CIOTs emitidos</h2><button type="button" class="btn sutil" id="atualizarHist" style="margin-left:auto">Atualizar</button></header>
+      <div class="corpo tabela-wrap"><div id="historico"></div></div>
+    </section>
+  </div>
+
+  <!-- lateral -->
+  <aside class="lateral">
+    <div class="painel">
+      <h3>Pronto para emitir?</h3>
+      <ul class="checklist" id="checklist">
+        <li data-chk="cert">Certificado carregado</li>
+        <li data-chk="xml">XML do frete lido</li>
+        <li data-chk="contratado">Transportadora, RNTRC e tomador</li>
+        <li data-chk="veiculo">Veículo com eixos</li>
+        <li data-chk="rota">Rota, distância e carga</li>
+        <li data-chk="piso" id="chkPiso">Frete acima do piso mínimo</li>
+      </ul>
+      <p class="aviso-prod" id="avisoProd" hidden>Produção: o CIOT terá validade legal.</p>
+      <div class="acoes">
+        <button type="button" class="btn primario grande" id="btnEmitir">Emitir CIOT</button>
+        <button type="button" class="btn" id="btnPrevia">Ver e editar JSON antes de enviar</button>
+      </div>
+    </div>
+    <div id="resultado"></div>
+  </aside>
+</main>
+
+<!-- prévia JSON -->
+<dialog id="dlgPrevia">
+  <header>JSON da declaração</header>
+  <div class="corpo">
+    <div id="previaAvisos"></div>
+    <p style="margin-top:0;color:var(--texto-2)">IdOperacaoTransporte e DataDeclaracao vazios são preenchidos no envio.</p>
+    <textarea class="json" id="previaJson" spellcheck="false"></textarea>
+  </div>
+  <footer>
+    <button type="button" class="btn" data-fechar>Voltar</button>
+    <button type="button" class="btn primario" id="btnEnviarJson">Enviar este JSON</button>
+  </footer>
+</dialog>
+
+<!-- ação no histórico -->
+<dialog id="dlgAcao">
+  <header id="acaoTitulo"></header>
+  <form class="corpo" id="formAcao" method="dialog"><div class="campos" id="acaoCampos"></div></form>
+  <footer>
+    <button type="button" class="btn" data-fechar>Voltar</button>
+    <button type="button" class="btn primario" id="btnAcao"></button>
+  </footer>
+</dialog>
+
+<!-- atualizações -->
+<dialog id="dlgAtu">
+  <header>Versão e atualizações</header>
+  <div class="corpo">
+    <p class="atu-versao">Você está usando a versão <b id="atuAtual"></b>.</p>
+    <label class="atu-auto"><input type="checkbox" id="atuAuto"> Baixar e instalar atualizações automaticamente</label>
+    <p class="atu-dica">Ligado: ao abrir, o programa procura uma versão nova no GitHub e baixa em segundo plano.
+      Ela é instalada quando você clicar em "Instalar e reiniciar" ou na próxima vez que abrir o programa.
+      Os dados (histórico, logs e configurações) são mantidos.</p>
+    <div class="atu-status" id="atuStatus"></div>
+    <pre class="atu-notas" id="atuNotas" hidden></pre>
+  </div>
+  <footer>
+    <button type="button" class="btn" data-fechar>Fechar</button>
+    <button type="button" class="btn" id="atuProcurar">Procurar agora</button>
+    <button type="button" class="btn primario" id="atuInstalar" hidden>Instalar e reiniciar</button>
+  </footer>
+</dialog>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

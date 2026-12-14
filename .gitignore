@@ -1,0 +1,10 @@
+# dados da empresa: nunca vão para o repositório
+dados/
+*.pfx
+*.p12
+
+__pycache__/
+.venv/
+build/
+dist/
+*.spec.bak
