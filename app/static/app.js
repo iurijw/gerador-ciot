@@ -565,8 +565,11 @@ $("#historico").addEventListener("click", async (ev) => {
   } else {
     $("#acaoTitulo").textContent = `Encerrar CIOT ${fmtCiot(h.ciot)}`;
     const tac = h.tipo_operacao === 3;
+    // Já vem com o peso declarado na emissão; na carga lotação a ANTT exige o peso para encerrar.
+    const pesoDeclarado = h.payload?.DadosCarga?.PesoCarga || "";
+    const attrsPeso = `inputmode="decimal" value="${esc(pesoDeclarado)}"${h.tipo_operacao === 1 ? " required" : ""}`;
     $("#acaoCampos").innerHTML =
-      (h.tipo_operacao !== 2 ? campo("peso", "Peso total da carga transportada (kg)", 'inputmode="decimal"') : "") +
+      (h.tipo_operacao !== 2 ? campo("peso", "Peso total da carga transportada (kg)", attrsPeso) : "") +
       (tac ? campo("origem_mun", "Município de origem (IBGE)") + campo("destino_mun", "Município de destino (IBGE)") +
         campo("distancia", "Distância percorrida (km)") + campo("qtd_viagens", "Quantidade de viagens") : "");
     if (!$("#acaoCampos").innerHTML) $("#acaoCampos").innerHTML = `<p>Confirme o encerramento da operação.</p>`;
@@ -578,6 +581,7 @@ $("#historico").addEventListener("click", async (ev) => {
 $("#btnAcao").addEventListener("click", (ev) =>
   ocupado(ev.currentTarget, async () => {
     const { tipo, h } = acaoAtual;
+    if (!$("#formAcao").reportValidity()) return;
     const dados = Object.fromEntries(new FormData($("#formAcao")));
     try {
       const r = tipo === "cancelar"

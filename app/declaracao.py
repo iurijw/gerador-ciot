@@ -224,6 +224,8 @@ def montar_encerramento(f: dict) -> dict:
                 "QtdViagens": int(numero(f.get("qtd_viagens")) or 0) or None,
             }
         ]
+    if tipo == 1 and not numero(f.get("peso")):
+        raise ErroDados("Na carga lotação a ANTT exige o peso total da carga transportada para encerrar.")
     if tipo != 2 and f.get("peso"):
         p["DadosCarga"] = {"PesoTotalCarga": dec(f.get("peso"))}
     return _limpo(p)

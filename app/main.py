@@ -129,8 +129,14 @@ def _chamar(servico: str, payload: dict) -> dict:
         raise HTTPException(502, str(e))
     _log(servico, payload, status, resp)
     codigos = _codigos(resp)
-    sucesso = 200 <= status < 300 and (not codigos or any(c in ("110", "111") for c in codigos))
-    return {"http": status, "sucesso": sucesso, "codigos": codigos, "mensagens": _mensagens(resp),
+    mensagens = _mensagens(resp)
+    # A ANTT às vezes rejeita com HTTP 200, Codigo nulo e a rejeição só no texto da Mensagem.
+    rejeitado = any(m.lstrip().lower().startswith("rejei") for m in mensagens)
+    if codigos:
+        sucesso = 200 <= status < 300 and any(c in ("110", "111") for c in codigos)
+    else:
+        sucesso = 200 <= status < 300 and not rejeitado
+    return {"http": status, "sucesso": sucesso, "codigos": codigos, "mensagens": mensagens,
             "enviado": payload, "resposta": resp}
 
 
